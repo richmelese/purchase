@@ -929,3 +929,9 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .lang-switch button:focus-visible { outline: none; box-shadow: var(--focus); }
 /* Ethiopic script needs a touch more line height to stay legible */
 html[lang="am"] body { line-height: 1.6; }
+
+/* Users table (Settings → Users): stay inside the card; long company names wrap, buttons stay on one line */
+.users-table td { vertical-align: middle; }
+.users-company { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 170px; max-width: 260px; white-space: normal; }
+.users-company .small { overflow-wrap: anywhere; }
+.users-actions { white-space: nowrap; width: 1%; }

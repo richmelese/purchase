@@ -20,8 +20,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const saved = (await cookies()).get(LANG_COOKIE)?.value;
   const lang: Lang = isLang(saved) ? saved : 'en';
   return (
-    <html lang={lang}>
-      <body>
+    // suppressHydrationWarning: browser extensions (e.g. ones adding data-qb-installed) edit
+    // <html>/<body> attributes before React loads; ignore those attribute-only differences.
+    <html lang={lang} suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <I18nProvider initialLang={lang}>
           <ToastProvider>{children}</ToastProvider>
         </I18nProvider>

@@ -674,10 +674,19 @@ function UsersTab() {
   const { t } = useT();
   const { data, error, setData } = useFetch<UserRow[]>('/users');
   const [editing, setEditing] = useState<UserRow | Record<string, never> | null>(null);
+  // Create/update return ONE user, delete returns the full list: merge accordingly so data stays a list.
+  const applySaved = (res: UserRow | UserRow[]) => {
+    if (Array.isArray(res)) { setData(res); return; }
+    if (!res || typeof res !== 'object') return;
+    setData((list) => {
+      const rows = Array.isArray(list) ? list : [];
+      return rows.some((u) => u.id === res.id) ? rows.map((u) => (u.id === res.id ? res : u)) : [...rows, res];
+    });
+  };
 
   const activate = async (u: UserRow) => {
     try {
-      setData((await api.put(`/users/${u.id}`, { active: true })) as any);
+      applySaved((await api.put(`/users/${u.id}`, { active: true })) as any);
       toast(t('{name} activated', { name: u.username }));
     } catch (e: any) {
       toast(e.message, 'error');
@@ -687,20 +696,21 @@ function UsersTab() {
   const remove = async (u: UserRow) => {
     if (!confirm(t('Delete user {name}?', { name: u.username }))) return;
     try {
-      setData((await api.del(`/users/${u.id}`)) as any);
+      applySaved((await api.del(`/users/${u.id}`)) as any);
       toast(t('User deleted'));
     } catch (e: any) {
       toast(e.message, 'error');
     }
   };
 
-  const pending = (data || []).filter((u) => !u.active).length;
+  const pending = (Array.isArray(data) ? data : []).filter((u) => !u.active).length;
 
   return (
     <Card bodyClass="" title={t('Users')} actions={can('users', 'create') && <button className="btn btn-primary" onClick={() => setEditing({})}>+ {t('New user')}</button>}>
       {pending > 0 && <div className="alert alert-info" style={{ margin: 16 }}>{pending > 1 ? t('{n} accounts are waiting for approval.', { n: pending }) : t('1 account is waiting for approval.')}</div>}
       {!data ? <Loading error={error} /> : (
-        <table>
+        <div className="table-wrap">
+        <table className="users-table">
           <thead>
             <tr>
               <th>{t('User name')}</th>
@@ -725,7 +735,10 @@ function UsersTab() {
                 </td>
                 <td>
                   {u.party_id ? (
-                    <span className="small"><Badge tone="info">{t('Own company only')}</Badge> {u.company_name}{u.must_change_password && <span className="muted"> · {t('must set password')}</span>}</span>
+                    <div className="users-company">
+                      <Badge tone="info">{t('Own company only')}</Badge>
+                      <div className="small">{u.company_name}{u.must_change_password && <span className="muted"> · {t('must set password')}</span>}</div>
+                    </div>
                   ) : u.access_all_parties ? (
                     <Badge tone="good">{t('All Companies (Full Access)')}</Badge>
                   ) : (
@@ -739,7 +752,7 @@ function UsersTab() {
                 <td>{u.active ? <Badge tone="good">{t('Active')}</Badge> : <Badge tone="warn">{t('Pending')}</Badge>}</td>
                 <td>{u.last_login ? date(u.last_login) : <span className="muted">{t('Never')}</span>}</td>
                 <td>{date(u.created_at)}</td>
-                <td className="right">
+                <td className="right users-actions">
                   {!u.active && can('users', 'edit', 'update_user') && <button className="btn btn-sm btn-primary" onClick={() => activate(u)}>{t('Activate')}</button>}
                   {(can('users', 'edit', 'update_user') || can('users', 'edit', 'assign_roles_companies')) && (isAdmin || u.role !== 'admin') && <button className="btn btn-sm btn-ghost" onClick={() => setEditing(u)}>{t('Edit')}</button>}
                   {can('users', 'delete') && (isAdmin || u.role !== 'admin') && <button className="btn btn-sm btn-ghost" onClick={() => remove(u)} disabled={u.id === me?.id}>{t('Delete')}</button>}
@@ -748,8 +761,9 @@ function UsersTab() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
-      {editing && <UserModal user={'id' in editing ? (editing as UserRow) : null} onClose={() => setEditing(null)} onSaved={setData} />}
+      {editing && <UserModal user={'id' in editing ? (editing as UserRow) : null} onClose={() => setEditing(null)} onSaved={applySaved} />}
     </Card>
   );
 }
